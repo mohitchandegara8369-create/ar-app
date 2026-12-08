@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Room Planner – My AR App</title>
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/build/three.module.min.js",
+  "three/addons/": "./vendor/three/examples/jsm/"
+} }
+</script>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; background: #e9eaee; color: #222; }
+  #view { position: fixed; inset: 0; touch-action: none; }
+  .bar { position: fixed; left: 0; right: 0; display: flex; gap: 8px; align-items: center; padding: 10px; z-index: 5; }
+  #top { top: 0; background: #1f2937; color: #fff; flex-wrap: wrap; }
+  #top a { color: #fff; text-decoration: none; font-size: 15px; }
+  #top .title { font-weight: 600; font-size: 17px; margin-right: auto; }
+  select, .btn { font: inherit; font-size: 14px; border-radius: 10px; border: 0; padding: 9px 12px; background: #fff; color: #222; }
+  .btn { cursor: pointer; font-weight: 600; }
+  .btn.blue { background: #2563eb; color: #fff; }
+  .btn.red { background: #dc2626; color: #fff; }
+  .btn.dark { background: #374151; color: #fff; }
+  #palette { bottom: 0; overflow-x: auto; background: rgba(255,255,255,.95); box-shadow: 0 -2px 10px rgba(0,0,0,.12); }
+  .pal { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 78px; padding: 8px 4px;
+    border: 2px solid #ddd; border-radius: 12px; background: #fff; font-size: 11px; text-align: center; cursor: pointer; }
+  .pal span { font-size: 26px; }
+  .pal:active { border-color: #2563eb; }
+  #arBtn { position: fixed; right: 12px; bottom: 176px; z-index: 6; padding: 13px 20px; border-radius: 30px; box-shadow: 0 4px 12px rgba(0,0,0,.3); font-size: 16px; }
+  #tools { position: fixed; left: 8px; right: 8px; bottom: 112px; z-index: 6; display: none; gap: 6px; justify-content: center;
+    background: #fff; padding: 8px; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,0,0,.25); align-items: center; }
+  #tools .name { font-weight: 600; font-size: 13px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+  #tools .btn { padding: 9px 10px; white-space: nowrap; }
+  #hint { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 4; background: rgba(0,0,0,.65); color: #fff;
+    padding: 8px 14px; border-radius: 20px; font-size: 13px; text-align: center; width: max-content; max-width: 92vw; pointer-events: none; }
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 20; background: rgba(233,234,238,.85); font-size: 18px; }
+  #arPanel { position: fixed; inset: 0; z-index: 30; background: #f4f4f6; display: none; flex-direction: column; }
+  #arPanel model-viewer { flex: 1; width: 100%; background: #e9eaee; }
+  #arPanel .row { display: flex; gap: 8px; padding: 10px; align-items: center; flex-wrap: wrap; }
+  #arPanel p { margin: 0 10px 10px; font-size: 13px; color: #555; }
+  #arGo { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); padding: 14px 26px; border: 0; border-radius: 30px;
+    background: #2563eb; color: #fff; font-size: 17px; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+  #noAr { display: none; color: #b45309; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+
+<div class="bar" id="top">
+  <a href="./">← Objects</a>
+  <span class="title">🏠 Room Planner</span>
+  <select id="houseSel" aria-label="Choose a house"></select>
+  <button class="btn dark" id="wallsBtn">Walls: High</button>
+  <button class="btn" id="resetBtn">Reset</button>
+</div>
+
+<div id="hint">Tap an object below to add it · Drag objects to move · Drag empty space to look around · Pinch to zoom</div>
+
+<div id="tools">
+  <span class="name" id="selName"></span>
+  <button class="btn dark" id="rotBtn">⟳ Rotate</button>
+  <button class="btn dark" id="dupBtn">⧉ Copy</button>
+  <button class="btn red" id="delBtn">🗑 Delete</button>
+</div>
+
+<button class="btn blue" id="arBtn">📷 View in AR</button>
+<div class="bar" id="palette"></div>
+<div id="loading">Loading house…</div>
+
+<div id="arPanel">
+  <div class="row">
+    <button class="btn dark" id="arClose">✕ Back to planner</button>
+    <label>Size:
+      <select id="arScale">
+        <option value="0.02">Tabletop (1:50)</option>
+        <option value="0.05" selected>Tabletop (1:20)</option>
+        <option value="0.1">Large model (1:10)</option>
+        <option value="1">Real size (1:1)</option>
+      </select>
+    </label>
+  </div>
+  <p>Press <b>Place in my room</b> and point your camera at a table or the floor. Drag to move, pinch to resize. <span id="noAr">AR needs a phone with AR support (Chrome on Android, Safari on iPhone).</span></p>
+  <model-viewer id="arViewer" ar ar-modes="webxr quick-look" ar-scale="auto" ar-placement="floor"
+    camera-controls touch-action="pan-y" shadow-intensity="1" alt="Your furnished house">
+    <button slot="ar-button" id="arGo">📷 Place in my room</button>
+  </model-viewer>
+</div>
+
+<script type="module" src="./planner.js"></script>
+</body>
+</html>

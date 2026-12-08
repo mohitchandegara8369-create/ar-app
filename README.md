@@ -4,8 +4,13 @@ A simple augmented-reality web app: pick one of 5 objects and place it in your r
 
 **Open on your phone:** https://mohitchandegara8369-create.github.io/ar-app/
 
+**Room Planner:** https://mohitchandegara8369-create.github.io/ar-app/planner.html
+Pick a house, tap objects to add them, drag to move, rotate/copy/delete, then press *View in AR* to see the whole furnished house on your table (1:50, 1:20, 1:10) or at real size. Layouts are saved on the phone.
+
 - Works in Chrome on Android (ARCore) and Safari on iPhone (ARKit / Quick Look).
-- To change an object, add a `.glb` file to `models/` and edit the `objects` list in `index.html`.
+- Objects are listed in `catalog.js` (used by both pages). Add a `.glb` file (real-world size, in meters) to `models/` and add a line there.
+- Sample houses are in `houses.js` (rooms, walls, doors, windows, starting furniture).
+- `vendor/three/` is three.js (MIT license), used by the planner.
 
 Objects: sofa chair, fancy chair, lantern, bottle, toy car, king size bed, table tennis table, snooker table, swimming pool, gaming desk, arcade machine (all at real-world size).
 

@@ -8,6 +8,7 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, sans-serif; background: #f4f4f6; color: #222; }
+  .plannerLink { float: right; color: #fff; background: #2563eb; padding: 6px 12px; border-radius: 16px; font-size: 14px; text-decoration: none; }
   header { padding: 14px 16px; background: #1f2937; color: #fff; font-size: 20px; font-weight: 600; }
   model-viewer { width: 100%; height: 60vh; background: #e9eaee; }
   #arBtn { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
@@ -21,7 +22,7 @@
 </style>
 </head>
 <body>
-<header>My AR App</header>
+<header>My AR App <a href="planner.html" class="plannerLink">🏠 Room Planner →</a></header>
 
 <model-viewer id="viewer" src="models/SheenChair.glb" alt="3D object"
   ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="auto"
@@ -33,28 +34,15 @@
 <p>Tap an object, then press <b>View in your room</b>. Point your camera at the floor and move the phone slowly. Drag to move, pinch to resize.</p>
 <p style="font-size:12px">3D models: Khronos glTF Sample Assets (CC0 / CC-BY 4.0); bed, tables, pool, gaming desk and arcade made for this app.</p>
 
-<script>
-  // ===== Your 5 objects. To change one, put a new .glb file in the "models" folder and edit this list. =====
-  const objects = [
-    { name: "Sofa Chair",        file: "models/SheenChair.glb" },
-    { name: "Fancy Chair",       file: "models/ChairDamaskPurplegold.glb" },
-    { name: "Lantern",           file: "models/Lantern.glb" },
-    { name: "Bottle",            file: "models/WaterBottle.glb" },
-    { name: "Toy Car",           file: "models/ToyCar.glb" },
-    { name: "King Size Bed",     file: "models/KingBed.glb" },
-    { name: "Table Tennis",      file: "models/TableTennisTable.glb" },
-    { name: "Snooker Table",     file: "models/SnookerTable.glb" },
-    { name: "Swimming Pool",     file: "models/SwimmingPool.glb" },
-    { name: "Gaming Desk",       file: "models/GamingDesk.glb" },
-    { name: "Arcade Machine",    file: "models/ArcadeMachine.glb" },
-  ];
-
+<script type="module">
+  // The list of objects is in catalog.js (shared with the Room Planner).
+  import { objects } from "./catalog.js";
   const viewer = document.getElementById("viewer");
   const list = document.getElementById("list");
   objects.forEach((obj, i) => {
     const btn = document.createElement("button");
     btn.className = "item" + (i === 0 ? " active" : "");
-    btn.textContent = obj.name;
+    btn.textContent = obj.icon + " " + obj.name;
     btn.onclick = () => {
       viewer.src = obj.file;
       document.querySelectorAll(".item").forEach(b => b.classList.remove("active"));
