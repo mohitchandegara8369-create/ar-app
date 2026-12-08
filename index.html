@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My AR App</title>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 <style>
   * { box-sizing: border-box; }
@@ -11,6 +14,8 @@
   .plannerLink { float: right; color: #fff; background: #2563eb; padding: 6px 12px; border-radius: 16px; font-size: 14px; text-decoration: none; }
   header { padding: 14px 16px; background: #1f2937; color: #fff; font-size: 20px; font-weight: 600; }
   model-viewer { width: 100%; height: 60vh; background: #e9eaee; }
+    .stage { position: relative; }
+  .note { background: #fff7e6; border-left: 4px solid #f59e0b; margin: 10px 14px; padding: 8px 10px !important; }
   #arBtn { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
     padding: 14px 26px; border: 0; border-radius: 30px; background: #2563eb; color: #fff;
     font-size: 17px; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
@@ -27,20 +32,27 @@
 <body>
 <header>My AR App <a href="planner.html" class="plannerLink">🏠 Room Planner →</a></header>
 
-<model-viewer id="viewer" src="models/Sofa.glb" alt="3D object"
-  ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="auto"
-  camera-controls touch-action="pan-y" shadow-intensity="1" auto-rotate>
-  <button slot="ar-button" id="arBtn">📷 View in your room</button>
-</model-viewer>
+<div class="stage">
+  <model-viewer id="viewer" src="models/Sofa.glb" alt="3D object"
+    ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="auto"
+    camera-controls touch-action="pan-y" shadow-intensity="1" auto-rotate>
+    <button slot="ar-button" style="display:none"></button>
+  </model-viewer>
+  <button id="arBtn">📷 View in your room</button>
+</div>
+<p id="iosNote" class="note" style="display:none">On this device the camera view shows <b>one object at a time</b>.
+  To see several objects together, arrange them in the <a href="planner.html">Room Planner</a> and press <b>View in AR</b> there.
+  (Placing many objects live in the camera works in Chrome on Android.)</p>
 
 <div class="cats" id="cats"></div>
 <div class="list" id="list"></div>
-<p>Tap an object, then press <b>View in your room</b>. Point your camera at the floor and move the phone slowly. Drag to move, pinch to resize.</p>
+<p>Pick an object, then press <b>View in your room</b>. Point your camera at the floor and move the phone slowly. In the camera view you can keep choosing objects from the list at the bottom and tap the floor to place <b>as many as you like</b>. Tap a placed object to move, turn or delete it.</p>
 <p style="font-size:12px">3D models: Khronos glTF Sample Assets (CC0 / CC-BY 4.0): armchair, fancy chair, lantern, bottle, toy car. All other objects were made for this app.</p>
 
 <script type="module">
   // Categories and objects are in catalog.js (shared with the Room Planner).
   import { categories, objects } from "./catalog.js";
+  import { createARRoom, arRoomSupported } from "./ar-room.js";
   const viewer = document.getElementById("viewer");
   const cats = document.getElementById("cats");
   const list = document.getElementById("list");
@@ -50,7 +62,7 @@
     viewer.src = obj.file;
     document.querySelectorAll(".item").forEach(b => b.classList.remove("active"));
     if (btn) btn.classList.add("active");
-    current = obj.id;
+    current = obj;
   }
   function showCategory(cat) {
     document.querySelectorAll(".cat").forEach(c => c.classList.toggle("active", c.dataset.id === cat.id));
@@ -72,6 +84,16 @@
     cats.appendChild(c);
   });
   showCategory(categories[0]);
+
+  // "View in your room": many objects in the camera (Android), or one object (iPhone and others)
+  let multi = false, room = null;
+  arRoomSupported().then(ok => { multi = ok; if (ok) room = createARRoom({ objects, categories }); });
+  document.getElementById("arBtn").onclick = () => {
+    if (multi) { room.start(current).catch(err => { alert("Could not start AR: " + err.message); }); return; }
+    document.getElementById("iosNote").style.display = "block";
+    if (viewer.canActivateAR) viewer.activateAR();
+    else alert("AR needs a phone with AR support: Chrome on Android, or Safari on iPhone.");
+  };
 </script>
 </body>
 </html>

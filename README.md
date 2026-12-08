@@ -4,6 +4,8 @@ A simple augmented-reality web app: pick one of 5 objects and place it in your r
 
 **Open on your phone:** https://mohitchandegara8369-create.github.io/ar-app/
 
+**Place many objects in AR (Android, Chrome):** press *View in your room*; the object list stays at the bottom of the camera view, so you can keep choosing objects and tapping the floor to place as many as you like, then tap any placed object to move, turn or delete it. iPhones show one object at a time in the camera; use the Room Planner's *View in AR* to see several together.
+
 **Room Planner:** https://mohitchandegara8369-create.github.io/ar-app/planner.html
 Pick a house, tap objects to add them, drag to move, rotate/copy/delete, then press *View in AR* to see the whole furnished house on your table (1:50, 1:20, 1:10) or at real size. Layouts are saved on the phone.
 
