@@ -7,6 +7,8 @@ A simple augmented-reality web app: pick one of 5 objects and place it in your r
 **Room Planner:** https://mohitchandegara8369-create.github.io/ar-app/planner.html
 Pick a house, tap objects to add them, drag to move, rotate/copy/delete, then press *View in AR* to see the whole furnished house on your table (1:50, 1:20, 1:10) or at real size. Layouts are saved on the phone.
 
+**Upload your own files:** tap ➕ Upload in the planner to add your own house/floor plan or object as `.obj` (with its `.mtl` and textures), `.glb` or `.gltf`. Units (cm, mm, inches…) and Z-up files (e.g. from SketchUp) are detected automatically and can be corrected with ⚙. Uploaded files stay on the device.
+
 - Works in Chrome on Android (ARCore) and Safari on iPhone (ARKit / Quick Look).
 - Objects are listed in `catalog.js` (used by both pages). Add a `.glb` file (real-world size, in meters) to `models/` and add a line there.
 - Sample houses are in `houses.js` (rooms, walls, doors, windows, starting furniture).

@@ -6,9 +6,11 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { objects } from './catalog.js';
 import { houses } from './houses.js';
+import { listUploads, saveUpload, deleteUpload, makeRecord, loadUpload, UNIT_NAMES } from './uploads.js';
 
 const $ = (id) => document.getElementById(id);
 const catalog = Object.fromEntries(objects.map(o => [o.id, o]));
+const uploads = {};   // your uploaded houses and objects, by id
 const SNAP = 0.05;          // move objects in 5 cm steps
 const SAVE_KEY = 'planner-v1:';
 
@@ -18,6 +20,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.localClippingEnabled = true;   // used to cut uploaded houses at 1 m for 'Walls: Low'
 $('view').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -134,6 +137,7 @@ function buildWall({ from, to, kind, open = [] }, wallH) {
 const loader = new GLTFLoader();
 const modelCache = {};
 function loadModel(id) {
+  if (!modelCache[id] && catalog[id].upload) modelCache[id] = loadUpload(catalog[id].upload);
   if (!modelCache[id]) modelCache[id] = loader.loadAsync(catalog[id].file).then(gltf => {
     const model = gltf.scene; model.scale.setScalar(catalog[id].scale || 1);
     model.updateMatrixWorld(true);
@@ -167,6 +171,7 @@ function selectItem(entry) {
   selected = entry;
   $('tools').style.display = entry ? 'flex' : 'none';
   selBox.visible = !!entry;
+  $('objFix').style.display = entry && catalog[entry.id].upload ? '' : 'none';
   if (entry) { $('selName').textContent = catalog[entry.id].icon + ' ' + catalog[entry.id].name; selBox.setFromObject(entry.obj); }
 }
 
@@ -177,10 +182,15 @@ function save() {
 
 async function loadHouse(id, useDefaults = false) {
   $('loading').style.display = 'flex';
-  house = houses.find(h => h.id === id) || houses[0];
+  const rec = uploads[id];
+  house = rec && rec.kind === 'house' ? { id, name: rec.name, furniture: [], upload: rec } : houses.find(h => h.id === id) || houses[0];
   localStorage.setItem(SAVE_KEY + 'last', house.id);
+  $('houseSel').value = house.id;
+  $('houseFix').style.display = house.upload ? '' : 'none';
   if (houseGroup) scene.remove(houseGroup);
-  houseGroup = buildHouse(house, wallsHigh ? 2.7 : 1.0); scene.add(houseGroup);
+  try { houseGroup = await makeHouseGroup(); }
+  catch (err) { alert('Could not open this house file: ' + err.message); house = houses[0]; houseGroup = await makeHouseGroup(); }
+  scene.add(houseGroup);
   selectItem(null); itemsGroup.clear(); placed = [];
   let layout = house.furniture;
   const saved = !useDefaults && localStorage.getItem(SAVE_KEY + house.id);
@@ -194,9 +204,19 @@ async function loadHouse(id, useDefaults = false) {
   $('loading').style.display = 'none';
 }
 
-function rebuildWalls() {
+async function makeHouseGroup() {
+  if (!house.upload) return buildHouse(house, wallsHigh ? 2.7 : 1.0);
+  const g = await loadUpload(house.upload); applyClip(g); return g;
+}
+// uploaded houses can't be rebuilt with low walls, so cut them at 1 m instead
+const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.0);
+function applyClip(g) {
+  g.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { m.clippingPlanes = wallsHigh ? null : [clipPlane]; m.needsUpdate = true; } });
+}
+async function rebuildWalls() {
+  if (house.upload) { applyClip(houseGroup); return; }
   scene.remove(houseGroup);
-  houseGroup = buildHouse(house, wallsHigh ? 2.7 : 1.0); scene.add(houseGroup);
+  houseGroup = await makeHouseGroup(); scene.add(houseGroup);
 }
 
 // frame the whole house, whatever the screen shape (phones are tall and narrow)
@@ -282,7 +302,14 @@ function moveToFreeSpot(entry) {
 
 // ---------- buttons ----------
 const pal = $('palette');
-for (const o of objects) {
+function renderPalette() {
+  pal.innerHTML = '';
+  const up = document.createElement('button'); up.className = 'pal upload';
+  up.innerHTML = '<span>➕</span>Upload'; up.onclick = () => { $('upPanel').style.display = 'flex'; };
+  pal.appendChild(up);
+  for (const o of Object.values(catalog)) addPaletteButton(o);
+}
+function addPaletteButton(o) {
   const b = document.createElement('button'); b.className = 'pal';
   b.innerHTML = `<span>${o.icon}</span>${o.name}`;
   b.onclick = async () => {
@@ -306,8 +333,94 @@ $('delBtn').onclick = () => {
 $('wallsBtn').onclick = () => { wallsHigh = !wallsHigh; $('wallsBtn').textContent = 'Walls: ' + (wallsHigh ? 'High' : 'Low'); rebuildWalls(); };
 $('resetBtn').onclick = () => { if (confirm('Reset this house to its starting furniture?')) { localStorage.removeItem(SAVE_KEY + house.id); loadHouse(house.id, true); } };
 const sel = $('houseSel');
-for (const h of houses) sel.add(new Option(h.name, h.id));
+function renderHouseOptions() {
+  sel.innerHTML = '';
+  for (const h of houses) sel.add(new Option(h.name, h.id));
+  for (const r of Object.values(uploads)) if (r.kind === 'house') sel.add(new Option('📁 ' + r.name, r.id));
+  if (house) sel.value = house.id;
+}
 sel.onchange = () => loadHouse(sel.value);
+
+// ---------- uploading your own files ----------
+function registerUpload(rec) {
+  uploads[rec.id] = rec;
+  if (rec.kind === 'object') catalog[rec.id] = { id: rec.id, name: rec.name, icon: '📦', upload: rec };
+}
+async function handleUpload(kind, files) {
+  $('upPanel').style.display = 'none';
+  if (!files.length) return;
+  let rec;
+  try { rec = makeRecord(kind, files); } catch (err) { alert(err.message); return; }
+  $('loading').textContent = 'Opening your file…'; $('loading').style.display = 'flex';
+  try {
+    const test = await loadUpload(rec);              // make sure it opens before keeping it
+    let meshes = 0; test.traverse(o => { if (o.isMesh) meshes++; });
+    if (!meshes) throw new Error('the file has no 3D shapes in it');
+  } catch (err) {
+    $('loading').style.display = 'none'; $('loading').textContent = 'Loading house…';
+    alert('Could not open this file: ' + err.message); return;
+  }
+  try { await saveUpload(rec); } catch { alert('Note: this browser could not save the file, so it will be gone after you close the page.'); }
+  registerUpload(rec);
+  $('loading').style.display = 'none'; $('loading').textContent = 'Loading house…';
+  if (kind === 'house') { renderHouseOptions(); await loadHouse(rec.id); }
+  else {
+    renderPalette();
+    const p = controls.target.clone();
+    const entry = await addItem(rec.id, p.x, p.z, 0, false); moveToFreeSpot(entry); selectItem(entry); save();
+  }
+  openFix(rec);   // show the detected size so it can be corrected
+}
+$('upHouse').onchange = (e) => { handleUpload('house', e.target.files); e.target.value = ''; };
+$('upObj').onchange = (e) => { handleUpload('object', e.target.files); e.target.value = ''; };
+$('upClose').onclick = () => { $('upPanel').style.display = 'none'; };
+
+// settings for an uploaded file: units and orientation
+let fixRec = null;
+async function openFix(rec) {
+  fixRec = rec;
+  const g = rec.kind === 'house' ? houseGroup : await loadModel(rec.id);
+  const { unit, zUp, size } = g.userData.info;
+  $('fixTitle').textContent = (rec.kind === 'house' ? '🏠 ' : '📦 ') + rec.name;
+  $('fixSize').innerHTML = `Size now: <b>${size.map(v => v.toFixed(2)).join(' × ')} m</b> (width × height × depth).<br>` +
+    `Does that look right? If not, change the units below.`;
+  $('fixUnit').value = rec.unit; $('fixUnit').options[0].text = `Auto (${UNIT_NAMES[unit]})`;
+  $('fixUp').value = String(rec.zUp); $('fixUp').options[0].text = `Auto (${zUp ? 'stood up' : 'as is'})`;
+  $('fixPanel').style.display = 'flex';
+}
+async function applyFix() {
+  const rec = fixRec;
+  rec.unit = $('fixUnit').value;
+  rec.zUp = $('fixUp').value === 'auto' ? 'auto' : $('fixUp').value === 'true';
+  await saveUpload(rec).catch(() => {});
+  if (rec.kind === 'house') await loadHouse(rec.id);
+  else {
+    delete modelCache[rec.id];
+    for (const e of placed.filter(e => e.id === rec.id)) {
+      const { x, z } = e.obj.position, r = THREE.MathUtils.radToDeg(e.obj.rotation.y);
+      itemsGroup.remove(e.obj); placed = placed.filter(q => q !== e); await addItem(rec.id, x, z, r);
+    }
+    selectItem(null); save();
+  }
+  openFix(rec);
+}
+$('fixUnit').onchange = applyFix;
+$('fixUp').onchange = applyFix;
+$('fixDone').onclick = () => { $('fixPanel').style.display = 'none'; };
+$('fixDel').onclick = async () => {
+  const rec = fixRec;
+  if (!confirm(`Delete "${rec.name}" from this device?`)) return;
+  await deleteUpload(rec.id).catch(() => {});
+  delete uploads[rec.id]; $('fixPanel').style.display = 'none';
+  if (rec.kind === 'house') { localStorage.removeItem(SAVE_KEY + rec.id); renderHouseOptions(); await loadHouse(houses[0].id); }
+  else {
+    delete catalog[rec.id]; delete modelCache[rec.id];
+    for (const e of placed.filter(e => e.id === rec.id)) itemsGroup.remove(e.obj);
+    placed = placed.filter(e => e.id !== rec.id); selectItem(null); save(); renderPalette();
+  }
+};
+$('houseFix').onclick = () => house.upload && openFix(house.upload);
+$('objFix').onclick = () => selected && catalog[selected.id].upload && openFix(catalog[selected.id].upload);
 
 // ---------- AR: export the furnished house as one 3D model ----------
 const exporter = new GLTFExporter();
@@ -342,10 +455,14 @@ function resize() {
 addEventListener('resize', resize); resize();
 renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
 
-const start = new URLSearchParams(location.search).get('house') || localStorage.getItem(SAVE_KEY + 'last') || houses[0].id;
-sel.value = start;
-loadHouse(start);
+// start: load your saved uploads, then the last house you used
+(async () => {
+  for (const rec of await listUploads()) registerUpload(rec);
+  renderPalette(); renderHouseOptions();
+  const start = new URLSearchParams(location.search).get('house') || localStorage.getItem(SAVE_KEY + 'last') || houses[0].id;
+  await loadHouse(start);
+})();
 window.__planner = {  // for testing
-  get placed() { return placed; }, loadHouse, buildArModel,
+  get placed() { return placed; }, get house() { return house; }, get houseGroup() { return houseGroup; }, loadHouse, buildArModel,
   screenOf(o) { const b = new THREE.Box3().setFromObject(o), v = b.getCenter(new THREE.Vector3()); v.y = b.max.y * 0.6; v.project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
 };

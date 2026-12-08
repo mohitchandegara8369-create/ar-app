@@ -44,6 +44,14 @@
   #arGo { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); padding: 14px 26px; border: 0; border-radius: 30px;
     background: #2563eb; color: #fff; font-size: 17px; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
   #noAr { display: none; color: #b45309; }
+  .pal.upload { border-style: dashed; border-color: #2563eb; color: #2563eb; font-weight: 600; }
+  .modal { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .card { background: #fff; border-radius: 16px; padding: 18px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; }
+  .card h3 { margin: 0; } .card p { margin: 0; font-size: 14px; color: #444; } .card .small { font-size: 12px; color: #666; }
+  .card label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
+  .card select { border: 1px solid #ccc; }
+  .btn.big { text-align: center; padding: 14px; font-size: 15px; }
+  .row2 { display: flex; gap: 8px; justify-content: space-between; }
 </style>
 </head>
 <body>
@@ -53,6 +61,7 @@
   <a href="./">← Objects</a>
   <span class="title">🏠 Room Planner</span>
   <select id="houseSel" aria-label="Choose a house"></select>
+  <button class="btn dark" id="houseFix" style="display:none">⚙ Size</button>
   <button class="btn dark" id="wallsBtn">Walls: High</button>
   <button class="btn" id="resetBtn">Reset</button>
 </div>
@@ -63,6 +72,7 @@
   <span class="name" id="selName"></span>
   <button class="btn dark" id="rotBtn">⟳ Rotate</button>
   <button class="btn dark" id="dupBtn">⧉ Copy</button>
+  <button class="btn dark" id="objFix" style="display:none">⚙</button>
   <button class="btn red" id="delBtn">🗑 Delete</button>
 </div>
 
@@ -87,6 +97,36 @@
     camera-controls touch-action="pan-y" shadow-intensity="1" alt="Your furnished house">
     <button slot="ar-button" id="arGo">📷 Place in my room</button>
   </model-viewer>
+</div>
+
+<div class="modal" id="upPanel">
+  <div class="card">
+    <h3>Upload your own 3D file</h3>
+    <p>Works with <b>.obj</b>, <b>.glb</b> and <b>.gltf</b> files. For an .obj, also select its <b>.mtl</b> file and texture images
+      (.jpg/.png) at the same time to keep the colors.</p>
+    <p class="small">From SketchUp: <i>File → Export → 3D Model → OBJ</i>. A .skp file can't be opened directly.
+      Your files stay on this device; they are not uploaded to the internet.</p>
+    <label class="btn blue big">🏠 Upload a house / floor plan<input type="file" id="upHouse" multiple hidden></label>
+    <label class="btn dark big">📦 Upload an object<input type="file" id="upObj" multiple hidden></label>
+    <button class="btn" id="upClose">Cancel</button>
+  </div>
+</div>
+
+<div class="modal" id="fixPanel">
+  <div class="card">
+    <h3 id="fixTitle"></h3>
+    <p id="fixSize"></p>
+    <label>Units used in the file
+      <select id="fixUnit">
+        <option value="auto">Auto</option><option value="m">meters</option><option value="cm">centimeters</option>
+        <option value="mm">millimeters</option><option value="in">inches</option><option value="ft">feet</option>
+      </select></label>
+    <label>Lying on its side?
+      <select id="fixUp">
+        <option value="auto">Auto</option><option value="false">No, keep as is</option><option value="true">Yes, stand it up</option>
+      </select></label>
+    <div class="row2"><button class="btn red" id="fixDel">🗑 Delete file</button><button class="btn blue" id="fixDone">Done</button></div>
+  </div>
 </div>
 
 <script type="module" src="./planner.js"></script>
