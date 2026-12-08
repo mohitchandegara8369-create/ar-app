@@ -24,13 +24,17 @@
   .btn.blue { background: #2563eb; color: #fff; }
   .btn.red { background: #dc2626; color: #fff; }
   .btn.dark { background: #374151; color: #fff; }
-  #palette { bottom: 0; overflow-x: auto; background: rgba(255,255,255,.95); box-shadow: 0 -2px 10px rgba(0,0,0,.12); }
+  #bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: rgba(255,255,255,.96); box-shadow: 0 -2px 10px rgba(0,0,0,.12); }
+  #catBar { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px 0; scrollbar-width: none; }
+  .cat { flex: 0 0 auto; padding: 6px 11px; border-radius: 16px; border: 0; background: #e2e5ea; font-size: 13px; color: #333; cursor: pointer; }
+  .cat.active { background: #1f2937; color: #fff; font-weight: 600; }
+  #palette { display: flex; gap: 8px; overflow-x: auto; padding: 8px 10px 10px; }
   .pal { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 78px; padding: 8px 4px;
     border: 2px solid #ddd; border-radius: 12px; background: #fff; font-size: 11px; text-align: center; cursor: pointer; }
   .pal span { font-size: 26px; }
   .pal:active { border-color: #2563eb; }
-  #arBtn { position: fixed; right: 12px; bottom: 176px; z-index: 6; padding: 13px 20px; border-radius: 30px; box-shadow: 0 4px 12px rgba(0,0,0,.3); font-size: 16px; }
-  #tools { position: fixed; left: 8px; right: 8px; bottom: 112px; z-index: 6; display: none; gap: 6px; justify-content: center;
+  #arBtn { position: fixed; right: 12px; bottom: 216px; z-index: 6; padding: 13px 20px; border-radius: 30px; box-shadow: 0 4px 12px rgba(0,0,0,.3); font-size: 16px; }
+  #tools { position: fixed; left: 8px; right: 8px; bottom: 152px; z-index: 6; display: none; gap: 6px; justify-content: center;
     background: #fff; padding: 8px; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,0,0,.25); align-items: center; }
   #tools .name { font-weight: 600; font-size: 13px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
   #tools .btn { padding: 9px 10px; white-space: nowrap; }
@@ -77,7 +81,10 @@
 </div>
 
 <button class="btn blue" id="arBtn">📷 View in AR</button>
-<div class="bar" id="palette"></div>
+<div id="bottom">
+  <div id="catBar"></div>
+  <div id="palette"></div>
+</div>
 <div id="loading">Loading house…</div>
 
 <div id="arPanel">

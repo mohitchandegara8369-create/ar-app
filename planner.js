@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { objects } from './catalog.js';
+import { categories, objects } from './catalog.js';
 import { houses } from './houses.js';
 import { listUploads, saveUpload, deleteUpload, makeRecord, loadUpload, UNIT_NAMES } from './uploads.js';
 
@@ -302,12 +302,24 @@ function moveToFreeSpot(entry) {
 
 // ---------- buttons ----------
 const pal = $('palette');
+let currentCat = categories[0].id;
 function renderPalette() {
+  // category tabs (plus "My uploads" once you have uploaded an object)
+  const cats = [...categories];
+  if (Object.values(catalog).some(o => o.upload)) cats.push({ id: 'mine', name: 'My uploads', icon: '📁' });
+  if (!cats.some(c => c.id === currentCat)) currentCat = categories[0].id;
+  $('catBar').innerHTML = '';
+  for (const c of cats) {
+    const b = document.createElement('button'); b.className = 'cat' + (c.id === currentCat ? ' active' : '');
+    b.textContent = c.icon + ' ' + c.name;
+    b.onclick = () => { currentCat = c.id; renderPalette(); pal.scrollLeft = 0; };
+    $('catBar').appendChild(b);
+  }
   pal.innerHTML = '';
   const up = document.createElement('button'); up.className = 'pal upload';
   up.innerHTML = '<span>➕</span>Upload'; up.onclick = () => { $('upPanel').style.display = 'flex'; };
   pal.appendChild(up);
-  for (const o of Object.values(catalog)) addPaletteButton(o);
+  for (const o of Object.values(catalog)) if ((o.upload ? 'mine' : o.cat) === currentCat) addPaletteButton(o);
 }
 function addPaletteButton(o) {
   const b = document.createElement('button'); b.className = 'pal';
@@ -365,7 +377,7 @@ async function handleUpload(kind, files) {
   $('loading').style.display = 'none'; $('loading').textContent = 'Loading house…';
   if (kind === 'house') { renderHouseOptions(); await loadHouse(rec.id); }
   else {
-    renderPalette();
+    currentCat = 'mine'; renderPalette();
     const p = controls.target.clone();
     const entry = await addItem(rec.id, p.x, p.z, 0, false); moveToFreeSpot(entry); selectItem(entry); save();
   }
